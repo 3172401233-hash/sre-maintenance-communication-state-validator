@@ -1,0 +1,198 @@
+{
+  "title": "2026-12-06 核心链路维护公告错位演练（离线模拟）",
+  "description": "维护公告按计划阶段发送，但操作在 t=30 提前开始（计划 t=60），t=45 范围扩大到中小与合作伙伴；内部客户分组静默；状态页 t=60 的更新延迟 15 片到 t=75 才可见；t=90 回滚并按依赖顺序恢复。客户在 t=30–74 仍看到状态页显示“未开始”，实际流量已受影响。本文件仅为推演输入，不会触发任何真实通知。",
+  "sliceMinutes": 1,
+  "horizon": 140,
+
+  "phases": [
+    {
+      "id": "p-announce",
+      "label": "维护预告",
+      "plannedAt": 0,
+      "externalState": "scheduled",
+      "message": "计划维护窗口 t=60 开始、t=120 完成，当前尚未开始。"
+    },
+    {
+      "id": "p-start",
+      "label": "维护开始",
+      "plannedAt": 60,
+      "externalState": "in_progress",
+      "message": "维护按计划开始，部分服务可能出现波动。"
+    },
+    {
+      "id": "p-complete",
+      "label": "维护完成",
+      "plannedAt": 120,
+      "externalState": "completed",
+      "message": "维护窗口结束，服务恢复正常。"
+    }
+  ],
+
+  "segments": [
+    { "id": "g-enterprise", "name": "企业客户" },
+    { "id": "g-vip", "name": "VIP 客户（与其他分层重叠）" },
+    { "id": "g-smb", "name": "中小企业" },
+    { "id": "g-partner", "name": "合作伙伴" },
+    { "id": "g-consumer", "name": "个人用户" },
+    { "id": "g-internal", "name": "内部客户" }
+  ],
+
+  "customers": [
+    { "id": "c-e1", "name": "企业巨头 A", "segments": ["g-enterprise", "g-vip"] },
+    { "id": "c-e2", "name": "企业标准 B", "segments": ["g-enterprise"] },
+    { "id": "c-i1", "name": "内部运维 C", "segments": ["g-internal", "g-enterprise"] },
+    { "id": "c-s1", "name": "中小 VIP D", "segments": ["g-smb", "g-vip"] },
+    { "id": "c-s2", "name": "中小标准 E", "segments": ["g-smb"] },
+    { "id": "c-p1", "name": "合作伙伴 F", "segments": ["g-partner"] },
+    { "id": "c-c1", "name": "个人用户 G", "segments": ["g-consumer"] }
+  ],
+
+  "operations": [
+    {
+      "type": "start",
+      "at": 30,
+      "phaseId": "p-start",
+      "segments": ["g-enterprise"],
+      "note": "操作团队提前 30 个时间片开始变更，公告仍按计划阶段等待 t=60"
+    },
+    {
+      "type": "expand_scope",
+      "at": 45,
+      "addSegments": ["g-smb", "g-partner"],
+      "note": "核心库锁等待扩散，影响面扩大到中小与合作伙伴"
+    },
+    {
+      "type": "rollback",
+      "at": 90,
+      "reason": "核心数据库延迟超标，变更不可继续，执行回滚"
+    }
+  ],
+
+  "notifications": [
+    {
+      "id": "n-pre-announce",
+      "phaseId": "p-announce",
+      "at": 0,
+      "delay": 0,
+      "channels": ["email", "inapp"],
+      "targetSegments": ["g-enterprise", "g-smb", "g-consumer"],
+      "state": "scheduled",
+      "message": "【维护预告】计划于第 60 片开始、第 120 片完成；当前状态：未开始。"
+    },
+    {
+      "id": "n-start-planned",
+      "phaseId": "p-start",
+      "at": 60,
+      "delay": 5,
+      "channels": ["email", "sms"],
+      "targetSegments": ["g-enterprise"],
+      "state": "in_progress",
+      "message": "【维护开始】企业侧维护已开始，相关服务可能受影响。"
+    },
+    {
+      "id": "n-expand-smb",
+      "at": 48,
+      "delay": 20,
+      "channels": ["email"],
+      "targetSegments": ["g-smb"],
+      "state": "in_progress",
+      "message": "【范围扩大】维护范围追加中小企业分层，影响窗口延长。"
+    },
+    {
+      "id": "n-rollback",
+      "at": 90,
+      "delay": 10,
+      "channels": ["email", "sms", "inapp"],
+      "targetSegments": ["g-enterprise", "g-smb"],
+      "state": "rolling_back",
+      "message": "【回滚通知】检测到异常，正在回滚；恢复按依赖顺序进行。"
+    },
+    {
+      "id": "n-complete",
+      "phaseId": "p-complete",
+      "at": 120,
+      "delay": 0,
+      "channels": ["email", "inapp"],
+      "targetSegments": ["g-enterprise", "g-smb", "g-consumer"],
+      "state": "completed",
+      "message": "【维护完成】所有组件已按恢复顺序恢复，服务正常。"
+    }
+  ],
+
+  "silence": [
+    {
+      "id": "silence-internal",
+      "segments": ["g-internal"],
+      "from": 0,
+      "to": 150,
+      "reason": "内部客户分组在事故窗口静默，仅走内部渠道同步，不发送客户通知"
+    }
+  ],
+
+  "statusPage": [
+    {
+      "id": "sp-scheduled",
+      "at": 0,
+      "delay": 0,
+      "state": "scheduled",
+      "title": "计划内维护通知",
+      "message": "计划维护窗口 t=60–t=120，当前状态：未开始。"
+    },
+    {
+      "id": "sp-in-progress",
+      "at": 60,
+      "delay": 15,
+      "state": "in_progress",
+      "title": "维护进行中",
+      "message": "维护已开始，部分客户服务可能波动。（页面发布管道延迟 15 片）"
+    },
+    {
+      "id": "sp-completed",
+      "at": 120,
+      "delay": 10,
+      "state": "completed",
+      "title": "维护已完成",
+      "message": "维护窗口结束，所有服务恢复正常。"
+    }
+  ],
+
+  "components": [
+    { "id": "cmp-db-core", "name": "核心数据库", "servesSegments": ["g-enterprise", "g-smb", "g-partner"] },
+    { "id": "cmp-auth", "name": "认证服务", "servesSegments": ["g-enterprise", "g-smb", "g-partner", "g-consumer"] },
+    { "id": "cmp-edge-gateway", "name": "边缘网关", "servesSegments": ["g-enterprise", "g-smb", "g-partner", "g-consumer"] }
+  ],
+
+  "dependencies": [
+    { "from": "cmp-edge-gateway", "dependsOn": "cmp-auth" },
+    { "from": "cmp-auth", "dependsOn": "cmp-db-core" }
+  ],
+
+  "recovery": {
+    "stepSlices": 10
+  },
+
+  "receipts": [
+    { "notificationId": "n-pre-announce", "customerId": "c-e1", "at": 1, "status": "delivered" },
+    { "notificationId": "n-pre-announce", "customerId": "c-e2", "at": 1, "status": "delivered" },
+    { "notificationId": "n-pre-announce", "customerId": "c-s1", "at": 2, "status": "delivered" },
+    { "notificationId": "n-pre-announce", "customerId": "c-s2", "at": 1, "status": "failed", "note": "邮箱退信" },
+    { "notificationId": "n-pre-announce", "customerId": "c-c1", "at": 2, "status": "bounced", "note": "号码/邮箱不可达" },
+
+    { "notificationId": "n-start-planned", "customerId": "c-e1", "at": 66, "status": "delivered" },
+    { "notificationId": "n-start-planned", "customerId": "c-e2", "at": 66, "status": "delivered" },
+
+    { "notificationId": "n-expand-smb", "customerId": "c-s1", "at": 69, "status": "read" },
+    { "notificationId": "n-expand-smb", "customerId": "c-s2", "at": 70, "status": "failed", "note": "通道限流" },
+
+    { "notificationId": "n-rollback", "customerId": "c-e1", "at": 101, "status": "delivered" },
+    { "notificationId": "n-rollback", "customerId": "c-e2", "at": 101, "status": "delivered" },
+    { "notificationId": "n-rollback", "customerId": "c-s1", "at": 101, "status": "delivered" },
+    { "notificationId": "n-rollback", "customerId": "c-s2", "at": 102, "status": "failed", "note": "通道限流" },
+
+    { "notificationId": "n-complete", "customerId": "c-e1", "at": 120, "status": "delivered" },
+    { "notificationId": "n-complete", "customerId": "c-e2", "at": 120, "status": "delivered" },
+    { "notificationId": "n-complete", "customerId": "c-s1", "at": 121, "status": "delivered" },
+    { "notificationId": "n-complete", "customerId": "c-s2", "at": 121, "status": "failed", "note": "持续退信" },
+    { "notificationId": "n-complete", "customerId": "c-c1", "at": 120, "status": "delivered" }
+  ]
+}
